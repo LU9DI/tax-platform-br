@@ -9,10 +9,23 @@ const env=(n:string)=>String(process.env[n]||"").trim();
 const safeText=(v:unknown,max:number)=>typeof v==="string"?v.replace(/[\r\n]+/g," ").trim().slice(0,max):"";
 const esc=(v:string)=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
+export const PROVIDER_RESPONSE_MAX_BYTES = 200000;
+/** Reads a response body with a hard byte cap enforced while streaming,
+ * so an oversized provider response cannot exhaust memory before the
+ * size check runs. Throws when the cap is exceeded. */
+export async function readCappedText(r:Response, maxBytes:number=PROVIDER_RESPONSE_MAX_BYTES):Promise<string>{
+  const declared=Number(r.headers.get("content-length")||0);
+  if(Number.isFinite(declared)&&declared>maxBytes) throw new Error("provider response too large");
+  if(!r.body) { const raw=await r.text(); if(raw.length>maxBytes) throw new Error("provider response too large"); return raw; }
+  const reader=r.body.getReader(); const chunks:Uint8Array[]=[]; let total=0;
+  for(;;){ const {done,value}=await reader.read(); if(done)break; total+=value.byteLength;
+    if(total>maxBytes){ await reader.cancel().catch(()=>undefined); throw new Error("provider response too large"); }
+    chunks.push(value); }
+  return Buffer.concat(chunks).toString("utf8");
+}
 async function requestJson(url:string, init:RequestInit){
   const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),TIMEOUT_MS);
-  try{ const r=await fetch(url,{...init,signal:controller.signal,redirect:"error"}); const raw=await r.text();
-    if(raw.length>200000) throw new Error("provider response too large");
+  try{ const r=await fetch(url,{...init,signal:controller.signal,redirect:"error"}); const raw=await readCappedText(r);
     let body:any=null; try{body=raw?JSON.parse(raw):null;}catch{body={};}
     if(!r.ok) throw new Error("provider request failed: "+r.status); return body;
   } finally{clearTimeout(timer);}
@@ -27,7 +40,7 @@ async function ai(lead:Lead):Promise<AiResult>{
   const groq=env("GROQ_API_KEY"), gemini=env("GEMINI_API_KEY"); if(!groq&&!gemini)return template(lead);
   const prompt="Create one concise, personalized B2B outreach email for the product \""+PRODUCT+"\". Lead name: \""+safeText(lead.name,120)+"\". Company: \""+safeText(lead.company,160)+"\". Country: \""+safeText(lead.country,80)+"\". Language: \""+String(lead.language||"pt").toLowerCase()+"\". Mention a 7-day trial. Do not claim facts about the company that were not provided. No spammy urgency, fake scarcity, or generic mass-marketing language. Return JSON only with keys subject and text. Subject under 90 chars and text under 900 chars.";
   try{if(groq){const d=await requestJson("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+groq,"Content-Type":"application/json"},body:JSON.stringify({model:env("GROQ_MODEL")||"llama-3.3-70b-versatile",temperature:.4,max_tokens:500,response_format:{type:"json_object"},messages:[{role:"system",content:"You write concise ethical B2B outreach. Output JSON only."},{role:"user",content:prompt}]})});const x=JSON.parse(String(d?.choices?.[0]?.message?.content||"{}"));if(typeof x.subject==="string"&&typeof x.text==="string"&&x.text.trim()){const text=x.text.trim().slice(0,900);return {subject:x.subject.trim().slice(0,90),text,html:"<p>"+esc(text)+"</p>",provider:"groq"};}}}catch{}
-  try{if(gemini){const model=env("GEMINI_MODEL")||"gemini-2.5-flash";const d=await requestJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(gemini),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.4,responseMimeType:"application/json",maxOutputTokens:500}})});const x=JSON.parse(String(d?.candidates?.[0]?.content?.parts?.[0]?.text||"{}"));if(typeof x.subject==="string"&&typeof x.text==="string"&&x.text.trim()){const text=x.text.trim().slice(0,900);return {subject:x.subject.trim().slice(0,90),text,html:"<p>"+esc(text)+"</p>",provider:"gemini"};}}}catch{}
+  try{if(gemini){const model=env("GEMINI_MODEL")||"gemini-2.5-flash";const d=await requestJson("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":gemini},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.4,responseMimeType:"application/json",maxOutputTokens:500}})});const x=JSON.parse(String(d?.candidates?.[0]?.content?.parts?.[0]?.text||"{}"));if(typeof x.subject==="string"&&typeof x.text==="string"&&x.text.trim()){const text=x.text.trim().slice(0,900);return {subject:x.subject.trim().slice(0,90),text,html:"<p>"+esc(text)+"</p>",provider:"gemini"};}}}catch{}
   return template(lead);
 }
 export async function generateOutreach(lead:Lead){return ai(lead);}
