@@ -11,12 +11,15 @@ test("sentinel URL requires https outside loopback", () => {
   assert.equal(validateSentinelUrl("http://169.254.169.254/latest/meta-data"), null);
   assert.equal(validateSentinelUrl("http://localhost:8787"), "http://localhost:8787");
   assert.equal(validateSentinelUrl("http://127.0.0.1:8787"), "http://127.0.0.1:8787");
+  assert.equal(validateSentinelUrl("http://[::1]:8787"), "http://[::1]:8787");
 });
 
 test("sentinel URL rejects credentials, query, fragment and garbage", () => {
   assert.equal(validateSentinelUrl("https://user:pass@sentinel.example.com"), null);
   assert.equal(validateSentinelUrl("https://sentinel.example.com/?next=/x"), null);
   assert.equal(validateSentinelUrl("https://sentinel.example.com/#frag"), null);
+  assert.equal(validateSentinelUrl("https://sentinel.example.com/?"), null);
+  assert.equal(validateSentinelUrl("https://sentinel.example.com/#"), null);
   assert.equal(validateSentinelUrl("ftp://sentinel.example.com"), null);
   assert.equal(validateSentinelUrl("not a url"), null);
   assert.equal(validateSentinelUrl(""), null);

@@ -25,10 +25,10 @@ export function validateSentinelUrl(raw: string): string | null {
   } catch {
     return null;
   }
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
-  const loopback = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+  if (parsed.username || parsed.password || parsed.search || parsed.hash || /[?#]/.test(String(raw))) return null;
+  const loopback = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.replace(/^\[|\]$/g, ""));
   if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback)) return null;
-  return parsed.toString().replace(/\/$/, "");
+  return parsed.toString().replace(/\/+$/, "");
 }
 
 function config() {
