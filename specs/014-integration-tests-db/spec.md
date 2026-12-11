@@ -95,3 +95,15 @@ Implemented 2026-12-11 (branch/PR, no merge, no deploy, Render untouched).
   `npm run test:integration` — full suite, 0 skipped.
 - CI: PR workflow with the `postgres:16` service; zero-skip assertion in
   the runner plus `integrationGuard` test.
+
+## CI wiring note (2026-12-11)
+The one-line workflow change (`npm test` -> `npm run test:integration` in
+`.github/workflows/ci.yml`) could not be pushed through the GitHub App:
+`403 Resource not accessible by integration` on tree creation when the
+workflow file is included (Workflows permission). The rest of this slice is
+in the PR. CI still proves the integration tests because the existing
+workflow already provides the `postgres:16` service and
+`TAX_TEST_DATABASE_URL`, and `tests/integrationGuard.test.ts` fails the run
+if that variable disappears. Applying the one-line workflow change (by a
+human or an app with Workflows permission) additionally gates on the
+runner's zero-skip assertion.
