@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 type B={count:number;errors:number;conflicts:number;rate_limited:number;sumMs:number;samples:number[]};
 const g:B={count:0,errors:0,conflicts:0,rate_limited:0,sumMs:0,samples:[]};
 const routes=new Map<string,B>();
@@ -22,3 +23,23 @@ function v(x:B){
  return{count:x.count,errors:x.errors,idempotency_conflicts:x.conflicts,rate_limited:x.rate_limited,avg_ms:x.count?Math.round(x.sumMs/x.count):0,p95_ms:s.length?s[Math.min(s.length-1,Math.ceil(s.length*.95)-1)]:null}
 }
 export function metricsSnapshot(){return{uptime_s:Math.floor(process.uptime()),timestamp:new Date().toISOString(),global:v(g),routes:Object.fromEntries([...routes].map(([k,x])=>[k,v(x)]))}}
+
+/**
+ * Whether a request may read /api/metrics.
+ *
+ * Outside production the endpoint stays open for local development. In
+ * production it fails closed: when METRICS_TOKEN is unset or empty nobody
+ * is authorized (previously an absent header compared equal to the unset
+ * env var and the endpoint was public). The comparison hashes both sides
+ * first so timingSafeEqual never leaks the token length.
+ */
+export function isMetricsRequestAuthorized(
+  env: { NODE_ENV?: string; METRICS_TOKEN?: string },
+  presentedToken: string | undefined,
+): boolean {
+  if (env.NODE_ENV !== "production") return true;
+  const expected = env.METRICS_TOKEN?.trim();
+  if (!expected || !presentedToken) return false;
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(presentedToken), digest(expected));
+}

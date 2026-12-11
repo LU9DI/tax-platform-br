@@ -12,7 +12,7 @@ import express from "express";
 import acquisitionRoutes from "./src/routes/acquisitionRoutes.js";
 import cors from "cors";
 import { initDb, closeDb } from "./src/core/db.js";
-import { metricsMiddleware, metricsSnapshot } from "./src/core/metrics.js";
+import { isMetricsRequestAuthorized, metricsMiddleware, metricsSnapshot } from "./src/core/metrics.js";
 import { requestId } from "./src/middleware/requestId.js";
 import { rateLimit } from "./src/middleware/rateLimit.js";
 import { errorHandler } from "./src/middleware/errorHandler.js";
@@ -180,7 +180,7 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 app.get("/api/metrics", (req, res) => {
-  if (process.env.NODE_ENV === "production" && req.header("x-metrics-token") !== process.env.METRICS_TOKEN) return res.status(401).json({ error: "unauthorized" });
+  if (!isMetricsRequestAuthorized(process.env, req.header("x-metrics-token"))) return res.status(401).json({ error: "unauthorized" });
   res.json(metricsSnapshot());
 });
 

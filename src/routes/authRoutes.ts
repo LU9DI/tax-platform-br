@@ -3,15 +3,22 @@ import bcrypt from "bcrypt";
 import { randomUUID } from "node:crypto";
 import { initDb } from "../core/db.js";
 import { issueToken } from "../core/auth.js";
+import {
+  parseEmail,
+  parseLoginPassword,
+  parseRegistrationPassword,
+  verifyPassword,
+} from "../core/credentials.js";
 
 const router = Router();
-const emailOf = (value: unknown) => String(value ?? "").trim().toLowerCase();
 
 router.post("/register", async (req, res) => {
-  const email = emailOf(req.body?.email);
-  const password = String(req.body?.password ?? "");
-  if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8) {
-    return res.status(400).json({ error: "valid email and password of at least 8 characters are required" });
+  const email = parseEmail(req.body?.email);
+  const password = parseRegistrationPassword(req.body?.password);
+  if (!email || !password) {
+    return res.status(400).json({
+      error: "valid email and password of 8 to 72 bytes are required",
+    });
   }
   try {
     const db = await initDb();
@@ -26,14 +33,16 @@ router.post("/register", async (req, res) => {
 });
 
 router.post("/login", async (req, res) => {
-  const email = emailOf(req.body?.email);
-  const password = String(req.body?.password ?? "");
+  const email = parseEmail(req.body?.email);
+  const password = parseLoginPassword(req.body?.password);
   if (!email || !password) return res.status(400).json({ error: "email and password are required" });
   try {
     const db = await initDb();
     const result = await db.query("SELECT id,email,password_hash FROM app_users WHERE email=$1", [email]);
     const user = result.rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    // verifyPassword runs the bcrypt comparison even when the account does
+    // not exist, so response timing does not reveal registered emails.
+    if (!(await verifyPassword(password, user?.password_hash))) {
       return res.status(401).json({ error: "invalid credentials" });
     }
     return res.json({ user: { id: user.id, email: user.email }, token: issueToken(user.id) });
