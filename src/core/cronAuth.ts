@@ -75,8 +75,18 @@ export function createGithubOidcAuthorizer(deps: GithubOidcAuthorizerDeps = {}) 
         signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) return null;
-      const raw = await response.text();
-      if (raw.length > MAX_JWKS_BYTES) return null;
+      const reader = response.body?.getReader();
+      if (!reader) return null;
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_JWKS_BYTES) { await reader.cancel().catch(() => undefined); return null; }
+        chunks.push(value);
+      }
+      const raw = Buffer.concat(chunks).toString("utf8");
       const data: any = JSON.parse(raw);
       if (!Array.isArray(data?.keys) || data.keys.length > MAX_JWKS_KEYS) return null;
       const keys: Record<string, any> = {};
@@ -121,8 +131,8 @@ export function createGithubOidcAuthorizer(deps: GithubOidcAuthorizerDeps = {}) 
     }
     if (payload.exp - payload.iat > MAX_TOKEN_LIFETIME_SECONDS) return false;
     if (
-      typeof payload.nbf === "number" &&
-      payload.nbf > now + CLOCK_SKEW_SECONDS
+      payload.nbf !== undefined &&
+      (typeof payload.nbf !== "number" || payload.nbf > now + CLOCK_SKEW_SECONDS)
     ) {
       return false;
     }
