@@ -1,6 +1,6 @@
-# Integração specs 016–116 (2026-12-11)
+# Integração specs 016–120 (2026-12-11)
 
-Integra na main a spec 016 (PR #53) e as specs locais 017–116.
+Integra na main a spec 016 (PR #53) e as specs locais 017–120.
 Módulos puros em `src/domain/` com testes golden; uso real segue
 bloqueado pelo gate V-01..V-06 (fonte oficial + revisão de contador).
 Nenhuma regra/alíquota oficial é afirmada por estes módulos.
