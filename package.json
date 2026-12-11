@@ -9,7 +9,8 @@
     "build": "tsc --noEmit",
     "precheck": "tsx scripts/renderBuildMigrate.ts",
     "check": "tsc --noEmit",
-    "test": "tsx --test tests/**/*.test.ts"
+    "test": "tsx --test tests/**/*.test.ts",
+    "test:integration": "tsx scripts/run-integration-tests.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

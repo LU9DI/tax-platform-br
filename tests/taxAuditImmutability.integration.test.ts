@@ -71,7 +71,8 @@ test(
           `DELETE FROM tax_rules WHERE id=$1`,
           [x.rule_version_id],
         ),
-        /update or delete on table "tax_rules" violates foreign key constraint|referenced/,
+        // PostgreSQL 19 reworded the RESTRICT violation message; accept both.
+        /update or delete on table "tax_rules" violates (RESTRICT setting of )?foreign key constraint|referenced/,
       );
 
       await assert.rejects(

@@ -128,9 +128,12 @@ router.post("/cron",async(req,res)=>{
  }
  const secret=text(req.get("X-Acquisition-Cron-Secret"),200);
  if(process.env.ACQUISITION_CRON_SECRET&&secret===process.env.ACQUISITION_CRON_SECRET){
-  const owners=(await initDb().query("SELECT DISTINCT owner_id FROM acquisition_leads WHERE owner_id IS NOT NULL")).rows.map((r:any)=>String(r.owner_id));
+  const owners=(await initDb().query("SELECT DISTINCT owner_id FROM acquisition_leads WHERE owner_id IS NOT NULL LIMIT 100")).rows.map((r:any)=>String(r.owner_id));
   const results=[];
-  for(const owner of owners) results.push({owner,...(await runForOwner(owner,MAX_BATCH,mode(),"cron:"+new Date().toISOString().slice(0,13)))});
+  // Same two passes as the GitHub OIDC path: main run plus retry recovery.
+  // Without recovery here, failed outreach would never retry (or exhaust
+  // into the retry_exhausted dead-letter marker) on secret-triggered crons.
+  for(const owner of owners){const key="cron:"+new Date().toISOString().slice(0,13);const main=await runForOwner(owner,MAX_BATCH,mode(),key);const recovery=await recoverForOwner(owner,MAX_BATCH,mode());results.push({owner,...main,recovery});}
   return res.json({ok:true,product:PRODUCT,owners:owners.length,results,generatedAt:new Date().toISOString()});
  }
  return res.status(401).json({error:"unauthorized"});

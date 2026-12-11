@@ -9,12 +9,22 @@ const positiveInt = (value: string | undefined, fallback: number) => {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 };
 
+/** Loopback databases (CI service, local Docker/Postgres) have no TLS. */
+export function isLocalDatabaseUrl(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 export function initDb() {
   if (!pool) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is required");
 
-    const isLocal = /localhost|127\\.0.0.1/.test(url);
+    const isLocal = isLocalDatabaseUrl(url);
     // pg warns about legacy sslmode aliases when they are left inside the
     // connection string. TLS policy is configured explicitly below instead.
     const connectionUrl = (() => {
