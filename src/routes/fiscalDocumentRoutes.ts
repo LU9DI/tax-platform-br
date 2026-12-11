@@ -122,14 +122,14 @@ router.post("/:companyId/:documentId/rectify", requireAuth, async (req, res) => 
       if (!rr.rowCount) return res.status(400).json({ error: "classification rule version not found" });
     }
 
-    const accessKey = b.accessKey === undefined ? source.access_key : parseFiscalText(b.accessKey, "accessKey");
-    const documentNumber = b.documentNumber === undefined ? source.document_number : parseFiscalText(b.documentNumber, "documentNumber");
-    const series = b.series === undefined ? source.series : parseFiscalText(b.series, "series");
+    const accessKey = b.accessKey == null ? source.access_key : parseFiscalText(b.accessKey, "accessKey");
+    const documentNumber = b.documentNumber == null ? source.document_number : parseFiscalText(b.documentNumber, "documentNumber");
+    const series = b.series == null ? source.series : parseFiscalText(b.series, "series");
     const classificationCode = parseFiscalText(b.classificationCode, "classificationCode");
     const classificationBasis = parseFiscalText(b.classificationBasis, "classificationBasis");
-    const rectifySource = b.source === undefined ? source.source : parseFiscalText(b.source, "source");
+    const rectifySource = b.source == null ? source.source : parseFiscalText(b.source, "source");
     const externalId = parseFiscalText(b.externalId, "externalId");
-    const rawData = b.rawData === undefined ? source.raw_data : parseRawData(b.rawData);
+    const rawData = b.rawData == null ? source.raw_data : parseRawData(b.rawData);
     if ([accessKey, documentNumber, series, classificationCode, classificationBasis, rectifySource, externalId].some(v => v === undefined) || rawData === undefined) {
       return res.status(400).json({ error: "invalid fiscal document fields" });
     }
