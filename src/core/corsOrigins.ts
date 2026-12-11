@@ -10,7 +10,7 @@ export function parseCorsOrigins(value: string | undefined): string[] {
   const origins: string[] = [];
   for (const entry of value.split(",")) {
     const candidate = entry.trim();
-    if (!candidate || candidate === "*") continue;
+    if (!candidate || candidate.includes("*")) continue;
     let parsed: URL;
     try {
       parsed = new URL(candidate);

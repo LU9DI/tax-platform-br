@@ -13,6 +13,7 @@ test("valid exact origins are kept and deduplicated", () => {
 
 test("wildcard and malformed entries never widen access", () => {
   assert.deepEqual(parseCorsOrigins("*"), []);
+  assert.deepEqual(parseCorsOrigins("https://*.example.com"), []);
   assert.deepEqual(parseCorsOrigins("*,https://app.example.com"), ["https://app.example.com"]);
   assert.deepEqual(parseCorsOrigins("not a url"), []);
   assert.deepEqual(parseCorsOrigins("javascript:alert(1)"), []);
