@@ -3,6 +3,9 @@ import crypto from "node:crypto";
 
 export type AuthPayload = { sub: string; role?: string };
 
+/** Only HS256 is issued or accepted; pinning prevents algorithm confusion. */
+const ALGORITHM = "HS256" as const;
+
 const secrets = () =>
   [process.env.JWT_SECRET, process.env.JWT_SECRET_PREVIOUS]
     .filter((v): v is string => !!v?.trim())
@@ -15,7 +18,7 @@ export function requireJwtSecret() {
 }
 
 export function signAccessToken(payload: AuthPayload) {
-  return jwt.sign(payload, requireJwtSecret(), { expiresIn: 604800 });
+  return jwt.sign(payload, requireJwtSecret(), { algorithm: ALGORITHM, expiresIn: 604800 });
 }
 
 export function verifyAccessToken(token: string) {
@@ -24,7 +27,14 @@ export function verifyAccessToken(token: string) {
   for (const s of secrets()) {
     if (s.length < 32) continue;
     try {
-      return jwt.verify(token, s) as jwt.JwtPayload & AuthPayload;
+      const payload = jwt.verify(token, s, { algorithms: [ALGORITHM] }) as jwt.JwtPayload &
+        AuthPayload;
+      // jsonwebtoken only enforces expiry when `exp` exists; a token without
+      // it would never expire, so fail closed.
+      if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) {
+        throw new Error("token without expiration");
+      }
+      return payload;
     } catch (e) {
       last = e;
     }
