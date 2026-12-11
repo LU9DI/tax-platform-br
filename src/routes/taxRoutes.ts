@@ -2,6 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { prepareTaxProfile, simulateConsumptionTransition, calculateMeiLoad, calculateIrpfMonthly, calculateSimplesNationalAnexoI, calculateSimplesNationalAnexoII, calculateSimplesNationalByAnnex, calculateSimplesNationalBracketed2027, resolveSimplesNationalStartupRbt12, calculateFatorR, resolveSimplesNationalMonthlyRevenue, resolveSimplesNationalRevenueComposition, resolveSimplesNationalIbsCbsOption, resolveSimplesNationalStartOfActivityOption } from "../services/taxService.js";
 import { getEffectiveIbsCbsOption, recordIbsCbsOptionEvent } from "../services/ibsCbsOptionService.js";
+import { calculateCarneLeaoMonthly } from "../services/carneLeaoService.js";
 import { classifyFactorRActivity } from "../services/taxActivityClassificationService.js";
 import { initDb } from "../core/db.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -48,6 +49,20 @@ router.post("/irpf/monthly",requireAuth,calculationRateLimit,async(req,res)=>{tr
  if(companyId){const audit=await recordTaxCalculation(companyId,(req as any).userId,"irpf_monthly",req.body,enriched,rule.id,parseIdempotencyKey(req));if(!audit)return res.status(403).json({error:"company not found or not owned by user"});}
  res.json(enriched);
 }catch(e){if(e instanceof Error && (e as Error & {code?:string}).code==="IDEMPOTENCY_CONFLICT")return res.status(409).json({error:e.message});if(e instanceof Error && (e as Error & {code?:string}).code==="54000")return res.status(429).json({error:e.message});res.status(400).json({error:e instanceof Error?e.message:"invalid IRPF data"});}});
+
+router.post("/irpf/carne-leao",requireAuth,calculationRateLimit,async(req,res)=>{try{
+ const year=Number(req.body?.year??2026);
+ const month=Number(req.body?.month??1);
+ if(!Number.isInteger(month)||month<1||month>12)return res.status(400).json({error:"month must be between 1 and 12"});
+ const ruleCode=typeof req.body?.ruleCode==="string"&&req.body.ruleCode.trim()?req.body.ruleCode.trim():"IRPF_MENSAL_2026";
+ const rule=await getEffectiveTaxRule(ruleCode,new Date(Date.UTC(year,month-1,1)));
+ if(!rule)return res.status(404).json({error:"tax rule not found for requested period"});
+ const output=calculateCarneLeaoMonthly({...req.body,year,month},rule.parameters as any);
+ const companyId=typeof req.body?.companyId==="string"&&req.body.companyId.trim()?req.body.companyId.trim():null;
+ const enriched={...output,ruleVersion:{id:rule.id,code:rule.rule_code,version:rule.version,effectiveFrom:rule.effective_from,effectiveTo:rule.effective_to,sourceUrl:rule.source_url,sourceReference:rule.source_reference,parameters:rule.parameters}};
+ if(companyId){const audit=await recordTaxCalculation(companyId,(req as any).userId,"irpf_carne_leao",req.body,enriched,rule.id,parseIdempotencyKey(req));if(!audit)return res.status(403).json({error:"company not found or not owned by user"});}
+ res.json(enriched);
+}catch(e){if(e instanceof Error && (e as Error & {code?:string}).code==="IDEMPOTENCY_CONFLICT")return res.status(409).json({error:e.message});if(e instanceof Error && (e as Error & {code?:string}).code==="54000")return res.status(429).json({error:e.message});res.status(400).json({error:e instanceof Error?e.message:"invalid carnê-leão data"});}});
 
 router.post("/simulate/consumption-transition",requireAuth,calculationRateLimit,async(req,res)=>{try{
  const input={base:Number(req.body?.base),year:Number(req.body?.year)};
