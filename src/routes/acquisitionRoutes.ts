@@ -2,6 +2,7 @@ import { Router } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { initDb } from "../core/db.js";
 import { requireAuth } from "../middleware/auth.js";
+import { configuredPublicBase } from "../core/publicSite.js";
 
 const router = Router();
 const PRODUCT = "tax-platform-br";
@@ -42,13 +43,13 @@ function boundedMetadata(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-router.get("/seo/manifest", (_req,res) => res.json({product:PRODUCT,canonicalBase:process.env.PUBLIC_SITE_URL||null,pages:SEO}));
+router.get("/seo/manifest", (_req,res) => res.json({product:PRODUCT,canonicalBase:configuredPublicBase(process.env.PUBLIC_SITE_URL),pages:SEO}));
 router.get("/sitemap.xml", (_req,res) => {
-  const base=(process.env.PUBLIC_SITE_URL||"").replace(/\/$/,"");
+  const base=configuredPublicBase(process.env.PUBLIC_SITE_URL)||"";
   res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${SEO.map((p:any)=>`<url><loc>${base}${p.path}</loc></url>`).join("")}</urlset>`);
 });
 router.get("/robots.txt", (_req,res) => {
-  const base=(process.env.PUBLIC_SITE_URL||"").replace(/\/$/,"");
+  const base=configuredPublicBase(process.env.PUBLIC_SITE_URL)||"";
   res.type("text/plain").send(`User-agent: *\nAllow: /\nSitemap: ${base}/api/acquisition/sitemap.xml\n`);
 });
 
