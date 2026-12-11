@@ -42,6 +42,8 @@ export async function emitSentinelSignal(signal: Omit<SentinelSignal, "tenantId"
           "idempotency-key": idempotencyKey,
         },
         body: serialized,
+        // Signed payloads must not be redirected to a different host.
+        redirect: "error",
         signal: controller.signal,
       });
       if (response.ok || response.status === 200 || response.status === 201) return { sent: true, status: response.status };
