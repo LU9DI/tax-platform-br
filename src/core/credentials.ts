@@ -65,3 +65,15 @@ export async function verifyPassword(
   const matches = await bcrypt.compare(password, storedHash || DUMMY_PASSWORD_HASH);
   return Boolean(storedHash) && matches;
 }
+
+/**
+ * Returns the password when acceptable as a *new* password on change,
+ * otherwise null. The change route requires 10+ characters (stricter
+ * than registration) and the same 72-byte bcrypt cap, so a changed
+ * password cannot silently truncate into equivalence with another.
+ */
+export function parseNewPassword(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  if (value.length < 10 || byteLength(value) > MAX_PASSWORD_BYTES) return null;
+  return value;
+}

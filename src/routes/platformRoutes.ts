@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { initDb } from "../core/db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { getEntitlement } from "../core/platformGovernance.js";
+import { parseLoginPassword, parseNewPassword, verifyPassword } from "../core/credentials.js";
+import { parseProfileUpdate } from "../core/profile.js";
 
 const router = Router();
 import { ensureSubscription, changePlan, startTrial, cancelAtPeriodEnd, resumeSubscription } from "../services/billingService.js";
@@ -71,12 +73,9 @@ router.get("/me",requireAuth,async(req,res)=>{
 
 router.patch("/me",requireAuth,async(req,res)=>{
   try {
-    const body=req.body||{};
-    const displayName=body.displayName==null?null:String(body.displayName).trim().slice(0,120)||null;
-    const timezone=body.timezone==null?"America/Sao_Paulo":String(body.timezone).trim().slice(0,80);
-    const locale=body.locale==null?"pt-BR":String(body.locale).trim().slice(0,20);
-    const email=body.email==null?undefined:String(body.email).trim().toLowerCase();
-    if(email!==undefined&&!/^\S+@\S+\.\S+$/.test(email))return res.status(400).json({error:"invalid email"});
+    const parsed=parseProfileUpdate(req.body||{});
+    if(!parsed)return res.status(400).json({error:"invalid profile fields"});
+    const {displayName,timezone,locale,email}=parsed;
     const r=await initDb().query(
       "UPDATE app_users SET display_name=$1,timezone=$2,locale=$3,email=COALESCE($4,email),updated_at=now() WHERE id=$5 RETURNING id,email,display_name,timezone,locale,plan,trial_ends_at,created_at,updated_at",
       [displayName,timezone,locale,email??null,(req as any).userId]
@@ -93,10 +92,12 @@ router.patch("/me",requireAuth,async(req,res)=>{
 
 router.post("/password",requireAuth,async(req,res)=>{
   try {
-    const current=String(req.body?.currentPassword??""), next=String(req.body?.newPassword??"");
-    if(next.length<10)return res.status(400).json({error:"new password must have at least 10 characters"});
+    const current=parseLoginPassword(req.body?.currentPassword);
+    const next=parseNewPassword(req.body?.newPassword);
+    if(!next)return res.status(400).json({error:"new password must have at least 10 characters and at most 72 bytes"});
+    if(!current)return res.status(401).json({error:"current password is incorrect"});
     const r=await initDb().query("SELECT password_hash FROM app_users WHERE id=$1",[(req as any).userId]);
-    if(!r.rowCount||!(await bcrypt.compare(current,r.rows[0].password_hash)))return res.status(401).json({error:"current password is incorrect"});
+    if(!(await verifyPassword(current,r.rows[0]?.password_hash)))return res.status(401).json({error:"current password is incorrect"});
     const hash=await bcrypt.hash(next,12);
     await initDb().query("UPDATE app_users SET password_hash=$1,updated_at=now() WHERE id=$2",[hash,(req as any).userId]);
     await recordActivity((req as any).userId,"account.password_changed","user",(req as any).userId);
