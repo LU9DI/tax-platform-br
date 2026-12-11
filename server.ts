@@ -17,6 +17,7 @@ import { requestId } from "./src/middleware/requestId.js";
 import { rateLimit } from "./src/middleware/rateLimit.js";
 import { errorHandler } from "./src/middleware/errorHandler.js";
 import { sentinelIntegrationMiddleware } from "./src/integrations/sentinel.js";
+import { startObligationAutomationScheduler } from "./src/services/obligationAutomationService.js";
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -186,7 +187,10 @@ app.get("/api/metrics", (req, res) => {
 
 app.use(errorHandler);
 const server = app.listen(port, () => console.log("tax-platform-br API listening on " + port));
+// Automatic obligation calendar sweep (specs/015): daily, idempotent,
+// advisory-locked; OBLIGATION_AUTOMATION_DISABLED=1 is the kill-switch.
+const obligationAutomationTimer = process.env.DATABASE_URL ? startObligationAutomationScheduler(initDb() as any) : null;
 let shuttingDown = false;
-const shutdown = () => { if (shuttingDown) return; shuttingDown = true; server.close(async () => { try { await closeDb(); } finally { process.exit(0); } }); };
+const shutdown = () => { if (shuttingDown) return; shuttingDown = true; if (obligationAutomationTimer) clearInterval(obligationAutomationTimer); server.close(async () => { try { await closeDb(); } finally { process.exit(0); } }); };
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
