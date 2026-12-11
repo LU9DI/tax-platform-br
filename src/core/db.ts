@@ -36,8 +36,11 @@ export function initDb() {
     const connectionUrl = (() => {
       try {
         const parsed = new URL(url);
-        parsed.searchParams.delete("sslmode");
-        parsed.searchParams.delete("uselibpqcompat");
+        // pg lets connection-string params override explicit config, so
+        // strip anything that could undo the TLS/timeout policy below.
+        for (const key of ["sslmode", "uselibpqcompat", "ssl", "host", "statement_timeout", "query_timeout"]) {
+          parsed.searchParams.delete(key);
+        }
         return parsed.toString();
       } catch {
         return url;
