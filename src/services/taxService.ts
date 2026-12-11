@@ -814,3 +814,111 @@ export function calculateFatorR(input: FatorRInput, rule: FatorRRuleParameters, 
     note: "Fator R calculado pela razão FS12/RBT12 com janela histórica explícita. Para 2027, os 2 primeiros meses de início de atividades usam o fator fixado pela regra versionada; depois, a janela deve conter todos os meses aplicáveis. A atividade deve estar entre as hipóteses legais sujeitas ao Fator R para a resolução III/V ser aplicável."
   };
 }
+
+// ---------------------------------------------------------------------------
+// IRPF mensal (tabela progressiva + redução Lei 15.270/2025)
+// Legal amounts live in the versioned tax_rules parameters (migration
+// 20261211_113_irpf_mensal_2026_rule.sql); this code only applies mechanics.
+// Sources recorded in the rule: Receita Federal, tabela progressiva mensal
+// 2026 (Lei 15.191/2025) e redução do imposto (Lei 15.270/2025).
+// ---------------------------------------------------------------------------
+
+export type IrpfMonthlyBracket = {
+  max_base: number | null; // null = top bracket, no ceiling
+  rate: number;
+  deduction: number;
+};
+
+export type IrpfMonthlyRuleParameters = {
+  brackets: IrpfMonthlyBracket[];
+  dependent_deduction: number;
+  simplified_discount: number;
+  reduction: {
+    zero_tax_up_to_income: number;
+    max_reduction: number;
+    formula_intercept: number;
+    formula_coefficient: number;
+    formula_up_to_income: number;
+  };
+};
+
+export type IrpfMonthlyInput = {
+  grossIncome: number;
+  dependents?: number;
+  otherDeductions?: number; // INSS, pensão alimentícia judicial etc.
+  deductionMode?: "best" | "simplified" | "legal";
+  year?: number;
+  month?: number;
+};
+
+const roundCents = (value: number) => Math.round(value * 100) / 100;
+
+export function calculateIrpfMonthly(input: IrpfMonthlyInput, rule: IrpfMonthlyRuleParameters) {
+  const grossIncome = finiteNonNegative(input.grossIncome, "grossIncome");
+  const dependents = input.dependents ?? 0;
+  if (!Number.isInteger(dependents) || dependents < 0 || dependents > 50) {
+    throw new Error("dependents must be an integer between 0 and 50");
+  }
+  const otherDeductions = finiteNonNegative(input.otherDeductions ?? 0, "otherDeductions");
+  const mode = input.deductionMode ?? "best";
+  if (!["best", "simplified", "legal"].includes(mode)) {
+    throw new Error("deductionMode must be best, simplified or legal");
+  }
+  if (!Array.isArray(rule?.brackets) || rule.brackets.length === 0) {
+    throw new Error("invalid IRPF rule parameters: brackets are required");
+  }
+  const dependentDeduction = finiteNonNegative(rule.dependent_deduction, "IRPF dependent deduction");
+  const simplifiedDiscount = finiteNonNegative(rule.simplified_discount, "IRPF simplified discount");
+  const reductionRule = rule.reduction;
+  if (!reductionRule) throw new Error("invalid IRPF rule parameters: reduction is required");
+  const zeroTaxUpTo = finiteNonNegative(reductionRule.zero_tax_up_to_income, "IRPF reduction zero-tax ceiling");
+  const maxReduction = finiteNonNegative(reductionRule.max_reduction, "IRPF max reduction");
+  const formulaIntercept = finiteNonNegative(reductionRule.formula_intercept, "IRPF reduction intercept");
+  const formulaCoefficient = finiteNonNegative(reductionRule.formula_coefficient, "IRPF reduction coefficient");
+  const formulaUpTo = finiteNonNegative(reductionRule.formula_up_to_income, "IRPF reduction formula ceiling");
+  if (formulaUpTo <= zeroTaxUpTo) throw new Error("invalid IRPF reduction parameters");
+
+  const legalDeductions = roundCents(otherDeductions + dependents * dependentDeduction);
+  const deductionApplied =
+    mode === "simplified" ? simplifiedDiscount
+    : mode === "legal" ? legalDeductions
+    : Math.max(simplifiedDiscount, legalDeductions);
+  const deductionModeApplied = deductionApplied === simplifiedDiscount && mode !== "legal" ? "simplified" : "legal";
+
+  const taxableBase = roundCents(Math.max(0, grossIncome - deductionApplied));
+
+  const bracket = rule.brackets.find((b) => b.max_base === null || taxableBase <= finiteNonNegative(b.max_base, "IRPF bracket ceiling"));
+  if (!bracket) throw new Error("invalid IRPF rule parameters: no bracket covers the taxable base");
+  const rate = finiteNonNegative(bracket.rate, "IRPF bracket rate");
+  const bracketDeduction = finiteNonNegative(bracket.deduction, "IRPF bracket deduction");
+  const taxBeforeReduction = roundCents(Math.max(0, taxableBase * rate - bracketDeduction));
+
+  // Redução Lei 15.270/2025, keyed on taxable income (rendimentos), capped
+  // at the tax due so the result never goes negative.
+  let reduction = 0;
+  if (grossIncome <= zeroTaxUpTo) {
+    reduction = Math.min(maxReduction, taxBeforeReduction);
+  } else if (grossIncome <= formulaUpTo) {
+    reduction = Math.min(taxBeforeReduction, Math.max(0, roundCents(formulaIntercept - formulaCoefficient * grossIncome)));
+  }
+  reduction = roundCents(reduction);
+  const taxDue = roundCents(Math.max(0, taxBeforeReduction - reduction));
+
+  return {
+    referenceYear: input.year ?? 2026,
+    referenceMonth: input.month ?? null,
+    grossIncome: roundCents(grossIncome),
+    dependents,
+    legalDeductions,
+    simplifiedDiscount,
+    deductionModeApplied,
+    deductionApplied: roundCents(deductionApplied),
+    taxableBase,
+    bracket: { maxBase: bracket.max_base, rate, deduction: bracketDeduction },
+    taxBeforeReduction,
+    reduction,
+    taxDue,
+    effectiveRate: grossIncome > 0 ? Math.round((taxDue / grossIncome) * 10000) / 100 : 0,
+    disclaimer: "Cálculo mensal do IRPF pela tabela progressiva e redução vigentes na regra versionada; não substitui contador, carnê-leão nem o ajuste anual. Valores legais ficam nos parâmetros da regra e devem ser atualizados quando a legislação mudar."
+  };
+}
