@@ -39,6 +39,8 @@ export function createRateLimiter(options: RateLimitOptions) {
     if (!bucket || bucket.reset <= now) {
       if (!bucket && buckets.size >= options.maxBuckets) cleanupExpired(now);
       if (!bucket && buckets.size >= options.maxBuckets) {
+        // Never let bucket churn take the platform health check down.
+        if (req.path === "/api/health") return next();
         res.setHeader("X-RateLimit-Limit", String(max));
         res.setHeader("X-RateLimit-Remaining", "0");
         res.setHeader("Retry-After", String(Math.max(1, Math.ceil(options.windowMs / 1000))));
