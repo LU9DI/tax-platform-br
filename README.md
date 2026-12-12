@@ -22,9 +22,15 @@ Repositório independente do Filtra.AI.
   Suíte completa local em 2026-12-11: 1.374 testes; sem banco,
   1.355 pass, 0 fail, 19 skip; contra Postgres real descartável,
   1.374 pass, 0 fail, 0 skip; `tsc --noEmit` (strict) OK.
+- Interface nova (PRs #58–#59): painel funcional, páginas públicas
+  distintas, calculadoras na tela, alertas de obrigações (vazio/erro) e
+  exportação para o contador na tela.
 - Gate V-01..V-06: uso por terceiros exige sign-off de contador; teste
   interno nosso não é bloqueado pelo gate. Nenhum cálculo é apresentado
   como garantia legal.
+- Pendências: nome comercial ainda não escolhido/registrado; DAS-MEI
+  2027 sem fonte oficial (valor não inventado); sign-off de contador
+  para uso por terceiros; validação visual de uso real da interface.
 
 ## Como testar localmente (nosso teste, sem Render)
 
@@ -33,14 +39,17 @@ npm ci
 npm run check          # tsc --noEmit (strict)
 npm test               # suíte completa (integração com banco pula sem DB)
 docker compose up -d db
+# integração/e2e contra Postgres descartável (falha se houver skip):
+TAX_TEST_DATABASE_URL=postgres://app:app@localhost:5432/app_test npm run test:integration
 DATABASE_URL=postgres://app:app@localhost:5432/app npx tsx scripts/migrate.ts
-DATABASE_URL=postgres://app:app@localhost:5432/app JWT_SECRET=dev-local npm run dev
+# JWT_SECRET precisa ter pelo menos 32 caracteres:
+DATABASE_URL=postgres://app:app@localhost:5432/app JWT_SECRET=dev-local-secret-0123456789abcdef PORT=3100 npm run dev
 ```
 
-Roteiro manual:
+Roteiro manual (nosso teste):
 
-1. Abrir `http://localhost:3000`, criar conta e empresa MEI de exemplo
-   (dados sintéticos).
+1. Abrir `http://localhost:3100` (conferir `GET /api/health`), criar
+   conta e empresa MEI de exemplo (dados sintéticos).
 2. Lançar receita do mês e conferir o monitor MEI (teto proporcional,
    DAS 2026) e as obrigações geradas (DAS dia 20 ajustado, DASN 31/05).
 3. Calcular Simples Nacional (Anexos I–V) e conferir contra os golden

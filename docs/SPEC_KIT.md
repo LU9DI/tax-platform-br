@@ -13,11 +13,20 @@ acompanhamento de receitas, pagamentos e obrigações.
 - MEI 2026, Simples Nacional Anexos I–V 2026/2027, Fator R, opções
   IBS/CBS 2027, calendário de obrigações (DAS dia 20 ajustado)
 - Specs 016–149 com módulos exatos e golden tests; suíte completa
-  local 2026-12-11: 1.374 testes, 1.374 pass e 0 skip contra
-  Postgres real descartável (sem banco: 19 skip)
+  local 2026-12-11: 1.374 testes; sem banco, 1.355 pass, 0 fail,
+  19 skip; contra Postgres real descartável
+  (`TAX_TEST_DATABASE_URL=<descartável> npm run test:integration`),
+  1.374 pass, 0 fail, 0 skip; `tsc --noEmit` (strict) OK
+- Interface nova (PRs #58–#59): painel funcional, páginas públicas
+  distintas, calculadoras, alertas de obrigações e exportação para o
+  contador na tela
 - **Produção desligada**: Render suspenso por decisão do dono; sem
-  deploy de produção validado. Teste é local (ver README).
+  deploy de produção validado. Teste é local: `npm run dev` na porta
+  3100 (roteiro completo no README; `JWT_SECRET` com 32+ caracteres)
 - Gate V-01..V-06: sign-off de contador pendente para uso por terceiros
+- Pendências: nome comercial não escolhido/registrado; DAS-MEI 2027
+  sem fonte oficial; contador para terceiros; validação visual de uso
+  real da interface
 
 ## Critérios de qualidade
 - Isolamento por usuário e empresa
