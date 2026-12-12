@@ -29,6 +29,7 @@ Repositório independente do Filtra.AI.
 npm ci
 npm run check          # tsc --noEmit (strict)
 npm test               # suíte completa (integração com banco pula sem DB)
+npm run test:integration  # integração/e2e com Postgres (zero skip silencioso)
 docker compose up -d db
 DATABASE_URL=postgres://app:app@localhost:5432/app npx tsx scripts/migrate.ts
 DATABASE_URL=postgres://app:app@localhost:5432/app JWT_SECRET=dev-local npm run dev

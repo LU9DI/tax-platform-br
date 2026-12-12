@@ -9,7 +9,8 @@
     "build": "tsc --noEmit",
     "precheck": "tsx scripts/renderBuildMigrate.ts",
     "check": "tsc --noEmit",
-    "test": "tsx --test tests/**/*.test.ts"
+    "test": "tsx --test tests/**/*.test.ts",
+    "test:integration": "tsx scripts/run-integration-tests.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -22,9 +23,9 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^24.3.0",
+    "@types/node": "^26.6.11",
     "tsx": "^4.20.5",
-    "typescript": "^5.9.2",
+    "typescript": "^7.0.2",
     "@types/bcrypt": "^6.0.0",
     "@types/pg": "^8.15.5"
   }
