@@ -13,10 +13,13 @@ test("páginas públicas têm conteúdo distinto e /recursos existe", () => {
     const main = html.slice(html.indexOf("<main>"), html.indexOf("</main>"));
     assert.ok(!bodies.has(main), `conteúdo repetido em ${path}`);
     bodies.add(main);
-    assert.ok(!html.includes("Tax Platform BR | Tax Platform BR"), `título duplicado em ${path}`);
+    assert.ok(!html.includes("Calma Fiscal | Calma Fiscal"), `título duplicado em ${path}`);
+    assert.ok(html.includes("Calma"), `marca Calma ausente em ${path}`);
+    assert.ok(!html.includes("Tax Platform BR"), `marca antiga em ${path}`);
   }
-  const home = renderSite(req, "/", "Tax Platform BR", "desc");
-  assert.ok(!home.includes("<title>Tax Platform BR | Tax Platform BR</title>"));
+  const home = renderSite(req, "/", "Calma Fiscal", "desc");
+  assert.ok(home.includes("Calma. Seus impostos em dia, sem susto."), "tagline ausente na home");
+  assert.ok(!home.includes("<title>Calma Fiscal | Calma Fiscal</title>"));
 });
 
 test("script do cliente compila (regressão: quebra de linha literal matava login e painel)", () => {

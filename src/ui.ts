@@ -37,7 +37,7 @@ type PublicContent = { eyebrow: string; heading: string; intro: string; cards: A
 const PUBLIC_CONTENT: Record<string, PublicContent> = {
   "/": {
     eyebrow: "MEI E SIMPLES NACIONAL",
-    heading: "Obrigações e cálculos tributários sob controle.",
+    heading: "Calma. Seus impostos em dia, sem susto.",
     intro: "Receitas, DAS, obrigações e cálculos do Simples Nacional com regra versionada e fonte oficial registrada em cada resultado.",
     cards: [
       ["Calendário de obrigações", "DAS no dia 20 ajustado por feriados e dias úteis, DASN-SIMEI e vencimentos por empresa."],
@@ -130,7 +130,7 @@ export const renderSite = (req: express.Request, path: string, pageTitle: string
   const base = publicBase(req);
   const canonical = base + (path === "/" ? "" : path);
   const content = PUBLIC_CONTENT[path] || PUBLIC_CONTENT["/"];
-  const title = path === "/" ? "Tax Platform BR — gestão tributária para MEI e Simples Nacional" : `${pageTitle} | Tax Platform BR`;
+  const title = path === "/" ? "Calma Fiscal — gestão tributária para MEI e Simples Nacional" : `${pageTitle} | Calma Fiscal`;
   const navLinks = NAV.map(
     ([href, label]) => `<a href="${href}"${href === path ? ' aria-current="page" class="current"' : ""}>${label}</a>`
   ).join("");
@@ -174,7 +174,7 @@ footer.site{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);f
 </head>
 <body>
 <header class="site"><div class="wrap bar">
-<a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Tax Platform BR</a>
+<a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Calma <span style="color:var(--muted);font-weight:600">Fiscal</span></a>
 <nav class="links" aria-label="Principal">${navLinks}</nav>
 <a class="btn cta" href="/cadastro">Criar conta</a>
 <details class="menu"><summary>Menu</summary><nav aria-label="Principal (móvel)">${navLinks}<a href="/login">Entrar</a><a href="/cadastro">Criar conta</a></nav></details>
@@ -189,7 +189,7 @@ footer.site{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);f
 <section class="section"><div class="wrap"><div class="cards">${cards}</div></div></section>
 </main>
 <footer class="site"><div class="wrap foot">
-<div><strong style="color:var(--ink)">Tax Platform BR</strong><br>Gestão tributária para MEI e empresas do Simples Nacional.</div>
+<div><strong style="color:var(--ink)">Calma Fiscal</strong><br>Calma. Seus impostos em dia, sem susto. Gestão tributária para MEI e empresas do Simples Nacional.</div>
 <nav aria-label="Rodapé">${navLinks}<a href="/politica-de-privacidade">Política de Privacidade</a></nav>
 </div></footer>
 </body>
@@ -201,14 +201,14 @@ export const renderPrivacy = () => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Política de Privacidade | Tax Platform BR</title>
+<title>Política de Privacidade | Calma Fiscal</title>
 <style>${TOKENS}main{max-width:760px;margin:0 auto;padding:32px 20px 64px}h1{font-size:30px}</style>
 </head>
 <body>
 <main>
 <a href="/">Voltar para a página inicial</a>
 <h1>Política de Privacidade</h1>
-<p>Esta página descreve o tratamento de informações no Tax Platform BR.</p>
+<p>Esta página descreve o tratamento de informações na Calma Fiscal.</p>
 <h2>Dados tratados</h2>
 <p>Podemos tratar dados de conta, preferências e informações necessárias ao funcionamento do serviço.</p>
 <h2>Uso e segurança</h2>
@@ -305,11 +305,11 @@ export const renderPrivateApp = (_req: express.Request, path: string) => {
   const header =
     mode === "auth"
       ? `<header class="top"><div class="bar">
-<a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Tax Platform BR</a>
+<a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Calma <span style="color:var(--muted);font-weight:600">Fiscal</span></a>
 <nav class="topnav" aria-label="Acesso"><a href="${isRegister ? "/login" : "/cadastro"}">${isRegister ? "Entrar" : "Criar conta"}</a></nav>
 </div></header>`
       : `<header class="top"><div class="bar">
-<a class="brand" href="/dashboard"><span class="mark" aria-hidden="true"></span>Tax Platform BR</a>
+<a class="brand" href="/dashboard"><span class="mark" aria-hidden="true"></span>Calma <span style="color:var(--muted);font-weight:600">Fiscal</span></a>
 <nav class="topnav" aria-label="Painel">
 <a href="#empresas">Empresas</a><a href="#obrigacoes">Obrigações</a><a href="#calculadoras">Calculadoras</a>
 <button class="ghost" id="openAccount" type="button">Configurações</button>
@@ -470,7 +470,7 @@ ${isRegister ? '<p class="hint" id="passwordHint">Mínimo de 10 caracteres.</p><
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${mode === "auth" ? (isRegister ? "Criar conta" : "Entrar") : "Painel"} | Tax Platform BR</title>
+<title>${mode === "auth" ? (isRegister ? "Criar conta" : "Entrar") : "Painel"} | Calma Fiscal</title>
 <meta name="robots" content="noindex,nofollow,noarchive">
 <style>${PRIVATE_CSS}</style>
 </head>

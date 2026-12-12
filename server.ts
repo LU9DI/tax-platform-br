@@ -76,7 +76,7 @@ app.get(["/login","/cadastro","/app","/dashboard","/admin"], (req, res) => {
   res.type("html").send(renderPrivateApp(req, req.path));
 });
 app.get("/politica-de-privacidade", (_req,res)=>res.type("html").send(renderPrivacy()));
-app.get("/", (req,res)=>res.type("html").send(renderSite(req,"/","Tax Platform BR","Organize obrigações, informações e rotinas tributárias em uma experiência profissional.")));
+app.get("/", (req,res)=>res.type("html").send(renderSite(req,"/","Calma Fiscal","Organize obrigações, informações e rotinas tributárias em uma experiência profissional.")));
 for (const [path, pageTitle, description] of PUBLIC_PAGES) app.get(path,(req,res)=>res.type("html").send(renderSite(req,path,pageTitle,description)));
 
 app.use("/api/acquisition/automation", acquisitionAutomationRoutes);
