@@ -1,29 +1,34 @@
 # Spec Kit — Tax Platform BR
 
 ## Objetivo
-Plataforma fiscal brasileira para empresas, com foco inicial em MEI e acompanhamento de receitas, pagamentos e obrigações.
+Plataforma fiscal brasileira para empresas, com foco inicial em MEI e
+acompanhamento de receitas, pagamentos e obrigações.
 
-## Estado atual
-- Cadastro e gestão de empresas
-- Dashboard fiscal por empresa
-- Indicadores de faturamento, pagamentos e carga
-- Visão de MEI/obrigações
-- Analytics por período
-- Drill-down e exportação CSV
-- Ações rápidas no dashboard
-- Autenticação, perfil, notificações e atividade
-- Deploy de produção validado
+## Estado atual (2026-12-11)
+- Cadastro e gestão de empresas, autenticação, perfil e atividade
+- Dashboard fiscal por empresa, analytics por período, exportação CSV
+- Motor de regras tributárias versionado (`tax_rules` + migrations),
+  com fonte oficial e vigência por regra — ver
+  `specs/VALIDACAO-FONTE-OFICIAL.md`
+- MEI 2026, Simples Nacional Anexos I–V 2026/2027, Fator R, opções
+  IBS/CBS 2027, calendário de obrigações (DAS dia 20 ajustado)
+- Specs 016–130 com módulos exatos e golden tests; suíte automatizada
+- **Produção desligada**: Render suspenso por decisão do dono; sem
+  deploy de produção validado. Teste é local (ver README).
+- Gate V-01..V-06: sign-off de contador pendente para uso por terceiros
 
 ## Critérios de qualidade
 - Isolamento por usuário e empresa
 - Validação de CNPJ, UF e valores monetários
 - Separação entre dados declarados e cálculos
-- Histórico auditável de lançamentos
-- Nenhuma recomendação fiscal deve ser apresentada como garantia legal
+- Histórico auditável de lançamentos e da versão da regra usada
+- Regra tributária só com fonte oficial citada; sem fonte, pendente —
+  nunca inventar alíquota, prazo ou valor
+- Nenhuma recomendação fiscal apresentada como garantia legal
+- Interface profissional, simples, bonita e funcional
 
 ## Próximas evoluções
-1. Motor de regras tributárias versionado
-2. Calendário de obrigações e alertas
-3. Simulação de carga tributária
-4. Exportação para contador
-5. Testes automatizados dos cálculos e regras
+1. DAS-MEI 2027 quando houver fonte oficial publicada
+2. Exportação para contador
+3. Alertas de obrigações
+4. Sign-off de contador (gate V-01..V-06) para uso por terceiros
