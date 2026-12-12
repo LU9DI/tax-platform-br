@@ -86,7 +86,7 @@ export type SimplesNationalBracket = {
 };
 
 export type SimplesNationalRuleParameters = {
-  annex: "I" | "II" | "III" | "V";
+  annex: "I" | "II" | "III" | "IV" | "V";
   activity: "commerce" | "industry" | "services" | "services_factor_r";
   brackets: SimplesNationalBracket[];
 };

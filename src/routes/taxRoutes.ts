@@ -91,10 +91,10 @@ router.post("/simples-nacional/revenue-base",requireAuth,calculationRateLimit,as
 router.post("/simples-nacional/calculate-2027",requireAuth,calculationRateLimit,async(req,res)=>{try{
  const period=typeof req.body?.period==="string"?req.body.period.trim():"";
  const companyId=typeof req.body?.companyId==="string"&&req.body.companyId.trim()?req.body.companyId.trim():null;
- const annex=req.body?.annex==="II"?"II":req.body?.annex==="I"?"I":null;
+ const annex=["I","II","III","IV","V"].includes(req.body?.annex)?req.body.annex:null;
  if(!/^2027-(0[1-9]|1[0-2])$/.test(period))return res.status(400).json({error:"period must be a 2027 month in YYYY-MM format"});
  if(!companyId)return res.status(400).json({error:"companyId is required for audited calculations"});
- if(!annex)return res.status(400).json({error:"annex must be I or II"});
+ if(!annex)return res.status(400).json({error:"annex must be I, II, III, IV or V"});
  const db=initDb();
  const ownership=await db.query("SELECT id,opened_at FROM tax_companies WHERE id=$1 AND user_id=$2",[companyId,(req as any).userId]);
  if(!ownership.rowCount)return res.status(403).json({error:"company not found or not owned by user"});
