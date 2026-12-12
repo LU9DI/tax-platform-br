@@ -47,7 +47,7 @@ router.post("/:companyId",requireAuth,async(req,res)=>{
   if(Number(daily.rows[0].count)>=MAX_PAYMENTS_PER_DAY){await client.query("ROLLBACK");return res.status(429).json({error:"daily payment limit reached",limit:MAX_PAYMENTS_PER_DAY});}
   const id=randomUUID();
   try{
-   await client.query("INSERT INTO tax_payments (id,company_id,reference_month,amount,tax_code,paid_at,idempotency_key,request_fingerprint) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",[id,req.params.companyId,referenceMonth,amount,taxCode??null,paidAt,key,fingerprint]);
+   await client.query("INSERT INTO tax_payments (id,company_id,reference_month,amount,tax_code,paid_at,idempotency_key,request_fingerprint) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",[id,req.params.companyId,referenceMonth+"-01",amount,taxCode??null,paidAt,key,fingerprint] /* reference_month is a DATE */);
    await client.query("COMMIT");
    return res.status(201).json({id,amount,duplicate:false});
   }catch(e:any){

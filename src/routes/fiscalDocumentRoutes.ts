@@ -2,6 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { initDb } from "../core/db.js";
 import { requireAuth } from "../middleware/auth.js";
+import { parseFiscalText, parseRawData } from "../core/fiscalDocumentInput.js";
 
 const router = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -30,7 +31,18 @@ router.post("/:companyId", requireAuth, async (req, res) => {
     if (!UUID.test(companyId)) return res.status(400).json({ error: "invalid company id" });
     if (!(await ownedCompany(companyId, uid))) return res.status(404).json({ error: "company not found" });
 
-    const documentType = typeof b.documentType === "string" && b.documentType.trim() ? b.documentType.trim() : null;
+    const documentType = parseFiscalText(b.documentType, "documentType") ?? null;
+    const accessKey = parseFiscalText(b.accessKey, "accessKey");
+    const documentNumber = parseFiscalText(b.documentNumber, "documentNumber");
+    const series = parseFiscalText(b.series, "series");
+    const classificationCode = parseFiscalText(b.classificationCode, "classificationCode");
+    const classificationBasis = parseFiscalText(b.classificationBasis, "classificationBasis");
+    const source = parseFiscalText(b.source, "source");
+    const externalId = parseFiscalText(b.externalId, "externalId");
+    const rawData = parseRawData(b.rawData);
+    if ([accessKey, documentNumber, series, classificationCode, classificationBasis, source, externalId].some(v => v === undefined) || rawData === undefined) {
+      return res.status(400).json({ error: "invalid fiscal document fields" });
+    }
     const issuedAt = typeof b.issuedAt === "string" ? b.issuedAt : null;
     const totalAmount = validAmount(b.totalAmount);
     const revenueAmount = validAmount(b.revenueAmount ?? b.totalAmount);
@@ -58,7 +70,7 @@ router.post("/:companyId", requireAuth, async (req, res) => {
       (id,company_id,document_type,access_key,document_number,series,issued_at,total_amount,revenue_amount,regular_ibs_cbs_amount,status,classification_status,classification_code,classification_basis,classification_rule_version_id,source,external_id,raw_data)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
       RETURNING id,company_id,document_type,access_key,document_number,series,issued_at,total_amount,revenue_amount,regular_ibs_cbs_amount,status,classification_status,classification_code,classification_basis,classification_rule_version_id,source,external_id,created_at,updated_at`,
-      [id, companyId, documentType, b.accessKey ?? null, b.documentNumber ?? null, b.series ?? null, issuedAt, totalAmount, revenueAmount, regularIbsCbsAmount, status, classificationStatus, b.classificationCode ?? null, b.classificationBasis ?? null, ruleId, b.source ?? "fiscal_document", b.externalId ?? null, JSON.stringify(b.rawData ?? {})]);
+      [id, companyId, documentType, accessKey, documentNumber, series, issuedAt, totalAmount, revenueAmount, regularIbsCbsAmount, status, classificationStatus, classificationCode, classificationBasis, ruleId, source ?? "fiscal_document", externalId, JSON.stringify(rawData)]);
     await audit(uid, "tax_fiscal_document.created", id, { companyId, classificationStatus, classificationRuleVersionId: ruleId });
     return res.status(201).json({ ok: true, document: r.rows[0] });
   } catch (e) {
@@ -110,13 +122,25 @@ router.post("/:companyId/:documentId/rectify", requireAuth, async (req, res) => 
       if (!rr.rowCount) return res.status(400).json({ error: "classification rule version not found" });
     }
 
+    const accessKey = b.accessKey == null ? source.access_key : parseFiscalText(b.accessKey, "accessKey");
+    const documentNumber = b.documentNumber == null ? source.document_number : parseFiscalText(b.documentNumber, "documentNumber");
+    const series = b.series == null ? source.series : parseFiscalText(b.series, "series");
+    const classificationCode = parseFiscalText(b.classificationCode, "classificationCode");
+    const classificationBasis = parseFiscalText(b.classificationBasis, "classificationBasis");
+    const rectifySource = b.source == null ? source.source : parseFiscalText(b.source, "source");
+    const externalId = parseFiscalText(b.externalId, "externalId");
+    const rawData = b.rawData == null ? source.raw_data : parseRawData(b.rawData);
+    if ([accessKey, documentNumber, series, classificationCode, classificationBasis, rectifySource, externalId].some(v => v === undefined) || rawData === undefined) {
+      return res.status(400).json({ error: "invalid fiscal document fields" });
+    }
+
     client = await pool.connect();
     await client.query("BEGIN");
     const replacementId = randomUUID();
     await client.query(`INSERT INTO tax_fiscal_documents
       (id,company_id,document_type,access_key,document_number,series,issued_at,total_amount,revenue_amount,regular_ibs_cbs_amount,status,classification_status,classification_code,classification_basis,classification_rule_version_id,source,external_id,raw_data,supersedes_document_id)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'active',$11,$12,$13,$14,$15,$16,$17,$18)`,
-      [replacementId, companyId, source.document_type, b.accessKey ?? source.access_key, b.documentNumber ?? source.document_number, b.series ?? source.series, b.issuedAt ?? source.issued_at, totalAmount, revenueAmount, regular, classificationStatus, b.classificationCode ?? null, b.classificationBasis ?? null, ruleId, b.source ?? source.source, b.externalId ?? null, JSON.stringify(b.rawData ?? source.raw_data), documentId]);
+      [replacementId, companyId, source.document_type, accessKey, documentNumber, series, b.issuedAt ?? source.issued_at, totalAmount, revenueAmount, regular, classificationStatus, classificationCode, classificationBasis, ruleId, rectifySource, externalId, JSON.stringify(rawData), documentId]);
     await client.query("UPDATE tax_fiscal_documents SET status='rectified',rectified_by_document_id=$1 WHERE id=$2", [replacementId, documentId]);
     await client.query("COMMIT");
     client.release();
@@ -136,8 +160,8 @@ router.post("/:companyId/:documentId/classify", requireAuth, async (req, res) =>
     if (!UUID.test(companyId) || !UUID.test(documentId)) return res.status(400).json({ error: "invalid id" });
     if (!(await ownedCompany(companyId, uid))) return res.status(404).json({ error: "company not found" });
 
-    const code = typeof req.body?.classificationCode === "string" ? req.body.classificationCode.trim() : "";
-    const basis = typeof req.body?.classificationBasis === "string" ? req.body.classificationBasis.trim() : "";
+    const code = parseFiscalText(req.body?.classificationCode, "classificationCode") ?? "";
+    const basis = parseFiscalText(req.body?.classificationBasis, "classificationBasis") ?? "";
     const ruleId = typeof req.body?.classificationRuleVersionId === "string" ? req.body.classificationRuleVersionId : "";
     if (!code || !basis || !UUID.test(ruleId)) return res.status(400).json({ error: "classification code, basis and rule version are required" });
 

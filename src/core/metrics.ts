@@ -3,7 +3,21 @@ type B={count:number;errors:number;conflicts:number;rate_limited:number;sumMs:nu
 const g:B={count:0,errors:0,conflicts:0,rate_limited:0,sumMs:0,samples:[]};
 const routes=new Map<string,B>();
 const max=200;
-function b(p:string){let x=routes.get(p);if(!x){x={count:0,errors:0,conflicts:0,rate_limited:0,sumMs:0,samples:[]};routes.set(p,x)}return x}
+const MAX_ROUTES=200;
+const OVERFLOW_ROUTE="__other__";
+/**
+ * Route keys come from the request path, so attacker-chosen paths could
+ * grow this map without bound. Id-like segments collapse to ":id" and
+ * distinct keys are hard-capped, with overflow counted under "__other__".
+ */
+export function metricsRouteKey(path:string):string{
+ const normalized=String(path||"/").split("/").map(seg=>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seg)||/^\d+$/.test(seg)?":id":seg
+ ).join("/").slice(0,200);
+ if(routes.has(normalized)||routes.size<MAX_ROUTES)return normalized;
+ return OVERFLOW_ROUTE;
+}
+function b(p:string){const key=metricsRouteKey(p);let x=routes.get(key);if(!x){x={count:0,errors:0,conflicts:0,rate_limited:0,sumMs:0,samples:[]};routes.set(key,x)}return x}
 export function metricsMiddleware(req:any,res:any,next:any){
  const st=Date.now();
  res.on("finish",()=>{

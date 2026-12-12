@@ -12,8 +12,27 @@ type SentinelSignal = {
 
 const timeoutMs = 5_000;
 
+/**
+ * The signed payload must only go to an https endpoint (http is allowed
+ * solely for loopback development). URLs with embedded credentials, a
+ * query string, or a fragment are rejected so a misconfigured
+ * SENTINEL_URL fails closed instead of leaking the signed signal.
+ */
+export function validateSentinelUrl(raw: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(String(raw || "").trim());
+  } catch {
+    return null;
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash || /[?#]/.test(String(raw))) return null;
+  const loopback = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.replace(/^\[|\]$/g, ""));
+  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback)) return null;
+  return parsed.toString().replace(/\/+$/, "");
+}
+
 function config() {
-  const url = String(process.env.SENTINEL_URL || "").replace(/\/$/, "");
+  const url = validateSentinelUrl(String(process.env.SENTINEL_URL || ""));
   const secret = String(process.env.SENTINEL_INTEGRATION_SECRET || "");
   const tenantId = String(process.env.SENTINEL_TENANT_ID || "");
   return url && secret && tenantId ? { url, secret, tenantId } : null;
@@ -42,8 +61,11 @@ export async function emitSentinelSignal(signal: Omit<SentinelSignal, "tenantId"
           "idempotency-key": idempotencyKey,
         },
         body: serialized,
+        // Signed payloads must not be redirected to a different host.
+        redirect: "error",
         signal: controller.signal,
       });
+      await response.body?.cancel().catch(() => undefined);
       if (response.ok || response.status === 200 || response.status === 201) return { sent: true, status: response.status };
       if (response.status < 500 && response.status !== 429) return { sent: false, status: response.status };
     } catch {}
