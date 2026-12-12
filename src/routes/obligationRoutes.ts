@@ -4,6 +4,8 @@ import { requireAuth } from "../middleware/auth.js";
 import { dasMeiDueDate } from "../domain/businessCalendar.js";
 import { initDb } from "../core/db.js";
 import { runObligationAutomation } from "../services/obligationAutomationService.js";
+import { parseAlertsQuery, buildObligationAlerts } from "../services/obligationAlertsService.js";
+import { MAX_OBLIGATIONS } from "../domain/alertasObrigacoes.js";
 const router=Router();
 // Automatic calendar sweep (specs/015): the scheduler runs it daily for all
 // companies; this authenticated, user-scoped trigger is the manual
@@ -22,4 +24,23 @@ router.post("/:companyId",requireAuth,async(req,res)=>{try{const {code,name,dueD
 router.post("/:companyId/generate-mei",requireAuth,async(req,res)=>{let client:any;try{const db=(await import("../core/db.js")).initDb();const userId=(req as any).userId;if(!UUID.test(String(req.params.companyId)))return res.status(400).json({error:"invalid company id"});const company=await db.query("SELECT id,regime FROM tax_companies WHERE id=$1 AND user_id=$2",[req.params.companyId,userId]);if(!company.rowCount)return res.status(404).json({error:"company not found"});if(company.rows[0].regime!=="mei")return res.status(409).json({error:"company is not MEI"});const year=Number(req.body?.year||new Date().getUTCFullYear());if(!Number.isInteger(year)||year<2020||year>2100)return res.status(400).json({error:"invalid year"});client=await db.connect();await client.query("BEGIN");await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[String(company.rows[0].id)+":mei:"+year]);for(let month=1;month<=12;month++){const due=dasMeiDueDate(year,month);const code="DAS-MEI-"+year+"-"+String(month).padStart(2,"0");await client.query("INSERT INTO tax_obligations (id,company_id,code,name,due_date,status) VALUES ($1,$2,$3,'DAS-MEI',$4,$5) ON CONFLICT(company_id,code,due_date) DO NOTHING",[randomUUID(),company.rows[0].id,code,due,due<new Date().toISOString().slice(0,10)?"overdue":"pending"]);}const annual=new Date(Date.UTC(year+1,4,31)).toISOString().slice(0,10);await client.query("INSERT INTO tax_obligations (id,company_id,code,name,due_date,status) VALUES ($1,$2,'DASN-SIMEI','DASN-SIMEI',$3,$4) ON CONFLICT(company_id,code,due_date) DO NOTHING",[randomUUID(),company.rows[0].id,annual,annual<new Date().toISOString().slice(0,10)?"overdue":"pending"]);const count=await client.query("SELECT COUNT(*)::int count FROM tax_obligations WHERE company_id=$1 AND code LIKE $2",[company.rows[0].id,"DAS-MEI-"+year+"-%"]);await client.query("COMMIT");res.status(201).json({generated:true,year,monthlyDas:Number(count.rows[0].count),annualDASNSimeiDue:annual});}catch{if(client)await client.query("ROLLBACK").catch(()=>{});res.status(400).json({error:"failed to generate obligations"});}finally{client?.release();}});
 router.get("/:companyId",requireAuth,async(req,res)=>{try{if(!UUID.test(String(req.params.companyId)))return res.status(400).json({error:"invalid company id"});const db=await import("../core/db.js").then(m=>m.initDb());const c=await db.query("SELECT id FROM tax_companies WHERE id=$1 AND user_id=$2",[req.params.companyId,(req as any).userId]);if(!c.rowCount)return res.status(404).json({error:"company not found"});const limit=parseLimit(req.query.limit),offset=parseOffset(req.query.offset);const r=await db.query("SELECT id,code,name,due_date,status,notes FROM tax_obligations WHERE company_id=$1 ORDER BY due_date LIMIT $2 OFFSET $3",[req.params.companyId,limit,offset]);const count=await db.query("SELECT COUNT(*)::int count FROM tax_obligations WHERE company_id=$1",[req.params.companyId]);res.json({obligations:r.rows,pagination:{limit,offset,total:Number(count.rows[0].count),hasMore:offset+r.rows.length<Number(count.rows[0].count)}});}catch{res.status(500).json({error:"failed to load obligations"});}});
 router.patch("/:companyId/:id",requireAuth,async(req,res)=>{try{if(!UUID.test(String(req.params.companyId))||!UUID.test(String(req.params.id)))return res.status(400).json({error:"invalid id"});const hasStatus=Object.prototype.hasOwnProperty.call(req.body||{},"status");const status=String(req.body?.status??"");if(hasStatus&&!["pending","done","overdue"].includes(status))return res.status(400).json({error:"invalid status"});const notes=req.body?.notes;if(notes!==undefined&&notes!==null&&(typeof notes!=="string"||notes.length>5000))return res.status(400).json({error:"invalid notes"});const r=await (await import("../core/db.js")).initDb().query("UPDATE tax_obligations o SET status=COALESCE($1,o.status),notes=COALESCE($2,o.notes) FROM tax_companies c WHERE o.id=$3 AND o.company_id=c.id AND o.company_id=$4 AND c.user_id=$5 RETURNING o.id,o.status,o.notes",[hasStatus?status:null,notes??null,req.params.id,req.params.companyId,(req as any).userId]);if(!r.rowCount)return res.status(404).json({error:"obligation not found"});res.json({obligation:r.rows[0]});}catch{res.status(400).json({error:"failed to update obligation"});}});
+
+// Spec 137: alertas de leitura (spec 135) com isolamento por empresa do
+// usuário autenticado. referenceDate/windowDays explícitos, sem padrão.
+router.get("/:companyId/alerts", requireAuth, async (req, res) => {
+  if (!UUID.test(String(req.params.companyId))) return res.status(400).json({ error: "invalid company id" });
+  let parsed: { referenceDate: string; alertWindowDays: number };
+  try { parsed = parseAlertsQuery(req.query as Record<string, unknown>); }
+  catch { return res.status(400).json({ error: "invalid alerts query: expected referenceDate=YYYY-MM-DD&windowDays=0..365" }); }
+  try {
+    const db = await import("../core/db.js").then(m => m.initDb());
+    const c = await db.query("SELECT id FROM tax_companies WHERE id=$1 AND user_id=$2", [req.params.companyId, (req as any).userId]);
+    if (!c.rowCount) return res.status(404).json({ error: "company not found" });
+    const r = await db.query(
+      "SELECT id,name,to_char(due_date,'YYYY-MM-DD') AS due_date,status FROM tax_obligations WHERE company_id=$1 ORDER BY due_date,id LIMIT $2",
+      [req.params.companyId, MAX_OBLIGATIONS + 1]);
+    if (r.rows.length > MAX_OBLIGATIONS) return res.status(413).json({ error: "too many obligations" });
+    res.json(buildObligationAlerts(r.rows, parsed.referenceDate, parsed.alertWindowDays));
+  } catch { res.status(500).json({ error: "failed to load obligation alerts" }); }
+});
 export default router;

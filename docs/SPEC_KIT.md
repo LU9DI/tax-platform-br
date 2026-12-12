@@ -12,7 +12,8 @@ acompanhamento de receitas, pagamentos e obrigações.
   `specs/VALIDACAO-FONTE-OFICIAL.md`
 - MEI 2026, Simples Nacional Anexos I–V 2026/2027, Fator R, opções
   IBS/CBS 2027, calendário de obrigações (DAS dia 20 ajustado)
-- Specs 016–130 com módulos exatos e golden tests; suíte automatizada
+- Specs 016–148 com módulos exatos e golden tests; suíte completa
+  local 2026-12-11: 1.364 testes, 1.345 pass, 0 fail, 19 skip
 - **Produção desligada**: Render suspenso por decisão do dono; sem
   deploy de produção validado. Teste é local (ver README).
 - Gate V-01..V-06: sign-off de contador pendente para uso por terceiros

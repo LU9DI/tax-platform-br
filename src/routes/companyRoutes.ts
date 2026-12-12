@@ -2,6 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { initDb } from "../core/db.js";
 import { requireAuth } from "../middleware/auth.js";
+import { buildAccountantExport } from "../services/accountantExportService.js";
 import { EntitlementError, enforceLimit, reserveIdempotency, completeIdempotency, withEntitlementLock, assertEntitlement } from "../core/platformGovernance.js";
 const router=Router();
 const regimes=new Set(["mei","simples","other"]);
@@ -34,4 +35,24 @@ router.get("/",requireAuth,async(req,res)=>{try{const limit=parseLimit(req.query
 router.patch("/:id",requireAuth,async(req,res)=>{try{const id=String(req.params.id),b=req.body||{};const legalName=text(b.legalName);if(!legalName||!id)return res.status(400).json({error:"invalid company"});const cnpj=b.cnpj==null?null:text(b.cnpj,32),regime=String(b.regime||"mei").toLowerCase();if(!regimes.has(regime))return res.status(400).json({error:"invalid regime"});const state=b.state==null?null:text(b.state,80),city=b.city==null?null:text(b.city,120),activity=b.activity==null?null:text(b.activity,200),openedAt=isoDate(b.openedAt);if(b.openedAt!=null&&!openedAt)return res.status(400).json({error:"invalid openedAt"});const r=await initDb().query("UPDATE tax_companies SET legal_name=$1,cnpj=$2,regime=$3,state=$4,city=$5,activity=$6,opened_at=$7,updated_at=now() WHERE id=$8 AND user_id=$9 RETURNING id,legal_name,cnpj,regime,state,city,activity,opened_at,created_at,updated_at",[legalName,cnpj,regime,state,city,activity,openedAt,id,(req as any).userId]);if(!r.rowCount)return res.status(404).json({error:"company not found"});res.json({company:r.rows[0]});}catch{res.status(400).json({error:"failed to update company"});}});
 router.delete("/:id",requireAuth,async(req,res)=>{try{const r=await initDb().query("DELETE FROM tax_companies WHERE id=$1 AND user_id=$2",[String(req.params.id),(req as any).userId]);if(!r.rowCount)return res.status(404).json({error:"company not found"});res.status(204).end();}catch{res.status(500).json({error:"failed to delete company"});}});
 
+
+// Spec 138: exportação CSV p/ contador (spec 134) dos lançamentos
+// declarados no corpo, só p/ empresa do usuário autenticado. Sem
+// classificação/sinal inferido; formato explícito, sem padrão.
+router.post("/:id/accountant-export", requireAuth, async (req, res) => {
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!UUID.test(String(req.params.id))) return res.status(400).json({ error: "invalid company id" });
+  let result;
+  try { result = buildAccountantExport(req.body); }
+  catch { return res.status(400).json({ error: "invalid export body: expected entries,delimiter,decimalSeparator,lineEnding,includeTotals" }); }
+  try {
+    const c = await initDb().query("SELECT id FROM tax_companies WHERE id=$1 AND user_id=$2", [req.params.id, (req as any).userId]);
+    if (!c.rowCount) return res.status(404).json({ error: "company not found" });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="exportacao-contador.csv"');
+    res.setHeader("X-Export-Entry-Count", String(result.entryCount));
+    res.setHeader("X-Export-Neutralized-Fields", String(result.neutralizedFieldCount));
+    res.send(result.csv);
+  } catch { res.status(500).json({ error: "failed to export accountant csv" }); }
+});
 export default router;

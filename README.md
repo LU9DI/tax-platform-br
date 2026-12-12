@@ -18,7 +18,9 @@ Repositório independente do Filtra.AI.
 - MEI 2027: teto de R$ 110 mil (LC 238/2026) registrado como regra
   **inativa** — o valor do DAS 2027 ainda não tem fonte oficial
   publicada e não foi inventado.
-- Specs 016–130 em `specs/` (módulos exatos puros + golden tests).
+- Specs 016–148 em `specs/` (módulos exatos puros + golden tests).
+  Suíte completa local em 2026-12-11: 1.364 testes, 1.345 pass,
+  0 fail, 19 skip; `tsc --noEmit` (strict) OK.
 - Gate V-01..V-06: uso por terceiros exige sign-off de contador; teste
   interno nosso não é bloqueado pelo gate. Nenhum cálculo é apresentado
   como garantia legal.
