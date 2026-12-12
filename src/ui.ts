@@ -1064,15 +1064,15 @@ function loadObligationAlerts(company){
   .then(function(ad){
     var levels = {vencida:"Vencida", hoje:"Vence hoje", proxima:"Próxima"};
     var alerts = (ad.alerts || []).slice(0, 8);
-    if(!alerts.length){ $("obligationAlerts").innerHTML = ""; return; }
+    if(!alerts.length){ $("obligationAlerts").innerHTML = '<p class="muted small" style="margin-top:14px">Nenhum alerta nos próximos 30 dias.</p>'; return; }
     $("obligationAlerts").innerHTML = '<div class="alertBanner" role="status" style="margin-top:14px"><div><strong>Alertas de obrigações</strong>' +
       alerts.map(function(o){
         var days = Number(o.daysUntilDue);
         var when = days < 0 ? Math.abs(days) + " dia(s) de atraso" : days === 0 ? "vence hoje" : "em " + days + " dia(s)";
-        return '<div class="small">' + esc(o.title || "") + " · " + fmtDate(o.dueDate) + " · " + esc(when) +
+        return '<div class="small">' + esc(o.title || "") + " · " + esc(fmtDate(o.dueDate)) + " · " + esc(when) +
           " (" + esc(levels[o.level] || o.level || "") + ")</div>";
       }).join("") + "</div></div>";
-  }).catch(function(){ $("obligationAlerts").innerHTML = ""; });
+  }).catch(function(){ $("obligationAlerts").innerHTML = '<p class="muted small" style="margin-top:14px">Não foi possível carregar os alertas agora.</p>'; });
 }
 $("exportForm").addEventListener("submit", function(e){
   e.preventDefault();

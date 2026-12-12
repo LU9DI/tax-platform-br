@@ -18,9 +18,10 @@ Repositório independente do Filtra.AI.
 - MEI 2027: teto de R$ 110 mil (LC 238/2026) registrado como regra
   **inativa** — o valor do DAS 2027 ainda não tem fonte oficial
   publicada e não foi inventado.
-- Specs 016–148 em `specs/` (módulos exatos puros + golden tests).
-  Suíte completa local em 2026-12-11: 1.364 testes, 1.345 pass,
-  0 fail, 19 skip; `tsc --noEmit` (strict) OK.
+- Specs 016–149 em `specs/` (módulos exatos puros + golden tests).
+  Suíte completa local em 2026-12-11: 1.374 testes; sem banco,
+  1.355 pass, 0 fail, 19 skip; contra Postgres real descartável,
+  1.374 pass, 0 fail, 0 skip; `tsc --noEmit` (strict) OK.
 - Gate V-01..V-06: uso por terceiros exige sign-off de contador; teste
   interno nosso não é bloqueado pelo gate. Nenhum cálculo é apresentado
   como garantia legal.
@@ -31,7 +32,6 @@ Repositório independente do Filtra.AI.
 npm ci
 npm run check          # tsc --noEmit (strict)
 npm test               # suíte completa (integração com banco pula sem DB)
-npm run test:integration  # integração/e2e com Postgres (zero skip silencioso)
 docker compose up -d db
 DATABASE_URL=postgres://app:app@localhost:5432/app npx tsx scripts/migrate.ts
 DATABASE_URL=postgres://app:app@localhost:5432/app JWT_SECRET=dev-local npm run dev

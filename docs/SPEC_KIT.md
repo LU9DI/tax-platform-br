@@ -12,8 +12,9 @@ acompanhamento de receitas, pagamentos e obrigações.
   `specs/VALIDACAO-FONTE-OFICIAL.md`
 - MEI 2026, Simples Nacional Anexos I–V 2026/2027, Fator R, opções
   IBS/CBS 2027, calendário de obrigações (DAS dia 20 ajustado)
-- Specs 016–148 com módulos exatos e golden tests; suíte completa
-  local 2026-12-11: 1.364 testes, 1.345 pass, 0 fail, 19 skip
+- Specs 016–149 com módulos exatos e golden tests; suíte completa
+  local 2026-12-11: 1.374 testes, 1.374 pass e 0 skip contra
+  Postgres real descartável (sem banco: 19 skip)
 - **Produção desligada**: Render suspenso por decisão do dono; sem
   deploy de produção validado. Teste é local (ver README).
 - Gate V-01..V-06: sign-off de contador pendente para uso por terceiros
@@ -30,6 +31,6 @@ acompanhamento de receitas, pagamentos e obrigações.
 
 ## Próximas evoluções
 1. DAS-MEI 2027 quando houver fonte oficial publicada
-2. Exportação para contador
-3. Alertas de obrigações
+2. Fonte persistida/layout de exportação aceito pelo contador (CSV puro: 134; endpoint: 138; UI: 140)
+3. Envio de alertas de obrigações (puros: 135–136, mensagem: 141; outbox: 142; retentativa: 143; seleção de vencidos: 144; claim/lease: 145; renovação/liberação: 146; conclusão anti-zumbi: 147; varredura de claims: 148; saúde da outbox: 149; endpoint: 137; UI de leitura: 139)
 4. Sign-off de contador (gate V-01..V-06) para uso por terceiros
